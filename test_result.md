@@ -101,3 +101,49 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Criar um site vinculado a um servidor de minecraft com ip, pessoas online, ping, com o nome Nite - IP: sd-br1.blazebr.com:26681, tema roxo e escuro, informações básicas"
+
+backend:
+  - task: "Minecraft Server Status API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Implementado endpoint /api/server-status usando biblioteca mcstatus. Testa conexão com sd-br1.blazebr.com:26681 e retorna status, players online, ping, MOTD e versão. Testado com curl e funcionando corretamente."
+
+frontend:
+  - task: "Minecraft Server Status Website"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        -working: true
+        -agent: "main"
+        -comment: "Implementado site com tema roxo e escuro mostrando status do servidor Nite. Faz requisições para API e exibe IP, status online/offline, jogadores conectados, ping e MOTD. Auto-refresh a cada 30 segundos. Screenshot confirma funcionamento correto."
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 0
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Minecraft Server Status API"
+    - "Minecraft Server Status Website"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    -agent: "main"
+    -message: "MVP do site Nite completado. Backend consulta servidor Minecraft usando mcstatus, frontend exibe dados com tema roxo/escuro. Testado manualmente via curl e screenshot - funcionando perfeitamente. Servidor mostra 1/1000 players online, ping 138ms, MOTD 'Bem-Vindo Ao Nite'."
