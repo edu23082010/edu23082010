@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,11 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
 from datetime import datetime
-
+from mcstatus import JavaServer
+import asyncio
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,6 +26,9 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Minecraft server config
+MINECRAFT_SERVER_HOST = "sd-br1.blazebr.com"
+MINECRAFT_SERVER_PORT = 26681
 
 # Define Models
 class StatusCheck(BaseModel):
@@ -35,10 +39,67 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+class MinecraftServerStatus(BaseModel):
+    online: bool
+    players_online: int
+    max_players: int
+    ping: Optional[float] = None
+    motd: Optional[str] = None
+    version: Optional[str] = None
+    error_message: Optional[str] = None
+
+# Minecraft server status endpoint
+@api_router.get("/server-status", response_model=MinecraftServerStatus)
+async def get_minecraft_server_status():
+    try:
+        # Create server instance
+        server = JavaServer(MINECRAFT_SERVER_HOST, MINECRAFT_SERVER_PORT)
+        
+        # Get server status with timeout
+        status = await asyncio.wait_for(
+            asyncio.to_thread(server.status), 
+            timeout=10.0
+        )
+        
+        # Get ping
+        ping = None
+        try:
+            ping = await asyncio.wait_for(
+                asyncio.to_thread(server.ping),
+                timeout=5.0
+            )
+        except:
+            pass
+            
+        return MinecraftServerStatus(
+            online=True,
+            players_online=status.players.online,
+            max_players=status.players.max,
+            ping=ping,
+            motd=status.description if hasattr(status, 'description') else None,
+            version=status.version.name if hasattr(status, 'version') else None
+        )
+        
+    except asyncio.TimeoutError:
+        return MinecraftServerStatus(
+            online=False,
+            players_online=0,
+            max_players=0,
+            error_message="Timeout connecting to server"
+        )
+    except Exception as e:
+        logger.error(f"Error checking server status: {str(e)}")
+        return MinecraftServerStatus(
+            online=False,
+            players_online=0,
+            max_players=0,
+            error_message=f"Server offline or unreachable"
+        )
+
+# Basic routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Nite Minecraft Server Status API"}
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
